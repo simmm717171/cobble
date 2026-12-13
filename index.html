@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코블버스 세대 뽑기 & 지방 기록</title>
+<style>
+:root{
+  --bg:#f6f4ef; --panel:#ffffff; --ink:#1d1d24; --muted:#6b6b78; --line:#e4e0d8;
+  --red:#e3350d; --red2:#b8280a; --gold:#f2b705; --ok:#1f9d55; --shadow:0 2px 10px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--bg:#15151b;--panel:#1f1f28;--ink:#ecebf2;--muted:#9a99a8;--line:#2f2f3b;--shadow:0 2px 10px rgba(0,0,0,.35)}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;line-height:1.45}
+header{background:var(--red);color:#fff;padding:18px 20px 0;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#1d1d24}
+header h1{margin:0 0 4px;font-size:22px;letter-spacing:-.3px}
+header p{margin:0 0 14px;opacity:.9;font-size:13px}
+nav{display:flex;gap:4px;position:relative;z-index:1}
+nav button{background:rgba(255,255,255,.18);color:#fff;border:0;padding:10px 16px;border-radius:10px 10px 0 0;font-size:14px;font-weight:600;cursor:pointer}
+nav button.on{background:var(--bg);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.card h3{margin:0;font-size:17px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between{justify-content:space-between}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+input[type=checkbox]{width:16px;height:16px;padding:0}
+textarea{width:100%;min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.btn{border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;background:var(--line);color:var(--ink);font-size:14px}
+.btn:hover{filter:brightness(.96)}
+.btn.red{background:var(--red);color:#fff}
+.btn.gold{background:var(--gold);color:#1d1d24}
+.btn.sm{padding:5px 9px;font-size:12px;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.muted{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--bg)}
+.chip.base{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chip.extra{background:var(--gold);color:#1d1d24;border-color:var(--gold)}
+.chip .x{cursor:pointer;opacity:.6;font-weight:800}
+.chip .x:hover{opacity:1}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.pname{font-weight:800;font-size:17px;border:0;background:transparent;padding:2px 0;width:140px}
+.pname:focus{outline:2px solid var(--gold);border-radius:6px}
+/* gacha stage */
+.stage{margin-top:12px;height:92px;border-radius:12px;background:linear-gradient(180deg,#1d1d24,#2b2b36);color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative;overflow:hidden}
+.stage .big{font-size:26px;font-weight:900;letter-spacing:-.5px}
+.stage .small{font-size:12px;opacity:.75}
+.stage.rolling .big{animation:flick .08s linear infinite}
+.stage.win{background:linear-gradient(180deg,var(--gold),#ffd95a);color:#1d1d24}
+.stage.win .big{animation:pop .5s ease-out}
+@keyframes flick{50%{opacity:.6}}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.ball{width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,var(--red) 0 46%,#1d1d24 46% 54%,#fff 54%);border:2px solid #1d1d24;position:relative;flex:none}
+.ball::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #1d1d24;left:50%;top:50%;transform:translate(-50%,-50%)}
+.gens{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+.gen{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;background:var(--panel)}
+.gen b{display:block;font-size:14px}
+.gen .who{display:flex;gap:3px;margin-top:4px;min-height:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.warn{color:var(--red);font-weight:700;font-size:12px}
+.badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+.badge.active{background:var(--ok);color:#fff}
+.badge.done{background:var(--line);color:var(--muted)}
+.mvp{color:var(--gold);font-weight:900}
+.region{margin-bottom:16px}
+.region summary{cursor:pointer;list-style:none}
+.region summary::-webkit-details-marker{display:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d1d24;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.hide{display:none!important}
+:root[data-theme=dark]{--bg:#15151b;--panel:#1f1f28;--ink:#ecebf2;--muted:#9a99a8;--line:#2f2f3b;--shadow:0 2px 10px rgba(0,0,0,.35)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.modal .card{max-width:380px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.logline{font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ 코블버스 세대 뽑기 & 지방 기록</h1>
+  <p id="status">연결 중…</p>
+  <nav>
+    <button data-tab="gacha" class="on">🎰 세대 뽑기</button>
+    <button data-tab="regions">🗺️ 지방 기록</button>
+    <button data-tab="backup">💾 백업/공유</button>
+  </nav>
+</header>
+
+<main>
+  <!-- GACHA -->
+  <section id="tab-gacha">
+    <div class="card" style="margin-bottom:16px">
+      <div class="row between">
+        <div class="row">
+          <label class="row muted"><input type="checkbox" id="optOwn"> 이미 가진 세대 제외</label>
+          <label class="row muted"><input type="checkbox" id="optOthers"> 친구가 가진 세대도 제외</label>
+        </div>
+        <div class="row">
+          <button class="btn gold" id="drawAll">🎲 3명 한꺼번에 뽑기</button>
+        </div>
+      </div>
+      <div class="gens" id="genBoard"></div>
+    </div>
+    <div class="grid" id="players"></div>
+    <div class="card" style="margin-top:16px">
+      <div class="row between"><h3>📜 뽑기 기록</h3><span class="muted" id="logCount"></span></div>
+      <div id="log" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- REGIONS -->
+  <section id="tab-regions" class="hide">
+    <div class="card" style="margin-bottom:16px">
+      <h3>새 지방 시작</h3>
+      <p class="muted" style="margin:4px 0 10px">지방을 시작하면 그 시점의 각자 세대가 같이 기록돼요. 진행하면서 쓴 포켓몬을 추가하고, 끝나면 '지방 완료'를 누르세요.</p>
+      <div class="row">
+        <input id="newRegion" placeholder="예: 관동지방, 1번째 지방" style="flex:1;min-width:200px">
+        <button class="btn red" id="addRegion">시작하기</button>
+      </div>
+    </div>
+    <div id="regionList"></div>
+  </section>
+
+  <!-- BACKUP -->
+  <section id="tab-backup" class="hide">
+    <div class="grid">
+      <div class="card">
+        <h3>내보내기</h3>
+        <p class="muted">혹시 모를 때를 대비해 이 코드를 메모장에 저장해두세요. '불러오기'하면 그 시점으로 되돌릴 수 있어요.</p>
+        <textarea id="exportBox" readonly></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn red" id="copyExport">📋 복사</button></div>
+      </div>
+      <div class="card">
+        <h3>불러오기</h3>
+        <p class="muted">코드를 붙여넣고 불러오면 지금 데이터를 덮어써요 (공유 중이면 친구들 화면도 같이 바뀌어요).</p>
+        <textarea id="importBox" placeholder="여기에 코드 붙여넣기"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn red" id="doImport">불러오기</button>
+          <button class="btn ghost" id="resetAll" style="margin-left:auto">⚠️ 전체 초기화</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="modal hide" id="modal"><div class="card"><p id="modalMsg" style="margin:0 0 14px;font-weight:600"></p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="modalNo">취소</button><button class="btn red" id="modalYes">확인</button></div></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ============================================================
+   ① 여기에 Firebase 설정을 붙여넣으세요 (콘솔 > 프로젝트 설정 > 내 앱)
+   databaseURL 줄이 꼭 있어야 해요!
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCysrxEve0s_8gHXmHsq_2VKnpQt5zYqJ4",
+  authDomain: "cobblelog-7fd49.firebaseapp.com",
+  databaseURL: "https://cobblelog-7fd49-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "cobblelog-7fd49",
+  storageBucket: "cobblelog-7fd49.firebasestorage.app",
+  messagingSenderId: "621275811782",
+  appId: "1:621275811782:web:674cf53cdaa6dc2108acc7"
+};
+/* 게임 방 이름 — 주소 뒤에 #방이름 을 붙이면 다른 방이 돼요 (기본: main) */
+const ROOM = (location.hash.slice(1).replace(/[^a-zA-Z0-9_-]/g,"") || "main");
+const ROOT = "games/" + ROOM;
+
+const GENS = [
+  {n:1, region:"관동", from:1,   to:151},
+  {n:2, region:"성도", from:152, to:251},
+  {n:3, region:"호연", from:252, to:386},
+  {n:4, region:"신오", from:387, to:493},
+  {n:5, region:"하나", from:494, to:649},
+  {n:6, region:"칼로스", from:650, to:721},
+  {n:7, region:"알로라", from:722, to:809},
+  {n:8, region:"가라르·히스이", from:810, to:905},
+  {n:9, region:"팔데아", from:906, to:1025},
+];
+const COLORS = ["#e3350d","#3b6fe0","#1f9d55","#a64bd6","#f08c00"];
+const KEY = "cobbleverse-gen-gacha-v1";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const now = () => new Date().toISOString();
+const fmt = iso => { const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const genOf = n => GENS.find(g => g.n === n) || GENS[0];
+const genByDex = d => GENS.find(g => d >= g.from && d <= g.to);
+const rand = max => { const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0] % max; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const strip = o => { const c=clone(o); delete c.id; return c; };
+
+function fresh(){
+  return {
+    players:[0,1,2].map(i=>({id:uid()+i, name:"플레이어"+(i+1), color:COLORS[i], baseGen:null, extras:[], order:i})),
+    settings:{excludeOwn:true, excludeOthers:false},
+    log:[], regions:[], entries:[]
+  };
+}
+function normalize(d){
+  d.settings = d.settings || {excludeOwn:true, excludeOthers:false};
+  d.log = (d.log||[]).map(l=>({id:l.id||uid(), ...l}));
+  d.regions = d.regions || []; d.entries = d.entries || [];
+  d.players.forEach((p,i)=>{ p.order = p.order ?? i; p.extras = p.extras || []; p.color = p.color || COLORS[i%COLORS.length]; });
+  d.regions.forEach(r=>{
+    if(r.entries){ for(const pid in r.entries) (r.entries[pid]||[]).forEach(m=>d.entries.push({id:uid(), rid:r.id, pid, at:r.startedAt, ...m})); delete r.entries; }
+    r.snap = r.snap || {}; r.memo = r.memo || "";
+  });
+  return d;
+}
+function loadLocal(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.players)) return normalize(d); }catch(e){} return null; }
+
+let S = loadLocal() || fresh();
+let mode = "local", db = null, readOnly = false, cloudReady = false;
+const mine = new Set();
+
+/* ---------- writes ---------- */
+function saveLocal(){ if(mode!=="local") return; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} refreshExport(); }
+async function w(fn){
+  refreshExport();
+  if(mode!=="cloud"){ saveLocal(); return; }
+  try{ await fn(); }
+  catch(e){ console.error(e); toast("저장 실패 — 인터넷 연결이나 Firebase 규칙을 확인해주세요"); }
+}
+const R_ = p => ref(fdb, ROOT + "/" + p);
+const upPlayer  = (p,f) => w(()=>update(R_("players/"+p.id), f));
+const upSettings= ()    => w(()=>set(R_("settings"), {...S.settings}));
+const addLog    = l     => { mine.add(l.id); return w(()=>set(R_("log/"+l.id), strip(l))); };
+const setRegion = r     => w(()=>set(R_("regions/"+r.id), strip(r)));
+const upRegion  = (r,f) => w(()=>update(R_("regions/"+r.id), f));
+const setEntry  = e     => w(()=>set(R_("entries/"+e.id), strip(e)));
+const upEntry   = (e,f) => w(()=>update(R_("entries/"+e.id), f));
+const delEntry  = e     => w(()=>remove(R_("entries/"+e.id)));
+const delRegion = (r,es)=> w(()=>{ const u={["regions/"+r.id]:null}; es.forEach(e=>u["entries/"+e.id]=null); return update(ref(fdb,ROOT), u); });
+
+const byId = arr => Object.fromEntries(arr.map(x=>[x.id, strip(x)]));
+async function writeAll(data){
+  if(mode!=="cloud"){ S=data; saveLocal(); renderAll(); return; }
+  data.log.forEach(l=>mine.add(l.id));
+  try{
+    await set(ref(fdb,ROOT), {players:byId(data.players), settings:{...data.settings}, log:byId(data.log), regions:byId(data.regions), entries:byId(data.entries)});
+    toast("저장 완료!");
+  }catch(e){ console.error(e); toast("저장 실패 — Firebase 규칙을 확인해주세요"); }
+}
+
+const gensOf = p => [p.baseGen, ...(p.extras||[]).map(e=>e.gen)].filter(Boolean);
+const P = id => S.players.find(p=>p.id===id);
+
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("on"),2000); }
+function ask(msg){ return new Promise(res=>{ const m=document.getElementById("modal"); document.getElementById("modalMsg").textContent=msg; m.classList.remove("hide");
+  const done=v=>{ m.classList.add("hide"); res(v); }; document.getElementById("modalYes").onclick=()=>done(true); document.getElementById("modalNo").onclick=()=>done(false); }); }
+
+let statusOverride = "";
+function setStatus(t){ statusOverride=t; renderStatus(); }
+function renderStatus(){
+  const el=document.getElementById("status");
+  let t;
+  if(statusOverride) t=statusOverride;
+  else if(mode==="cloud") t = `🟢 실시간 공유 중 (방: ${ROOM}) — 이 링크를 연 친구들과 바로 동기화돼요`;
+  else if(!FIREBASE_CONFIG.apiKey) t = "⚙️ Firebase 설정 전이라 이 브라우저에만 저장 중";
+  else t = "⏳ 서버 연결 중…";
+  el.textContent=t;
+}
+
+/* ---------- live render scheduling ---------- */
+let pend=false, deferred=false, pointerDown=false;
+function schedule(){ if(pend) return; pend=true; requestAnimationFrame(flush); }
+function flush(){
+  pend=false;
+  const a=document.activeElement;
+  const typing = a && a.matches && a.matches("input:not([type=checkbox]),textarea,select");
+  if(typing || pointerDown){ deferred=true; renderBoard(); renderLog(); return; }
+  if(rolling.size){ deferred=true; renderBoard(); renderLog(); renderRegions(); return; }
+  deferred=false; renderAll();
+}
+const later = () => setTimeout(()=>{ if(deferred){ deferred=false; schedule(); } },120);
+document.addEventListener("pointerdown",()=>pointerDown=true,true);
+document.addEventListener("pointerup",()=>{ pointerDown=false; later(); },true);
+document.addEventListener("focusout",later);
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["gacha","regions","backup"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hide",t!==b.dataset.tab));
+  if(b.dataset.tab==="regions") renderRegions();
+});
+
+/* ---------- gacha ---------- */
+const optOwn=document.getElementById("optOwn"), optOthers=document.getElementById("optOthers");
+optOwn.onchange=()=>{ S.settings.excludeOwn=optOwn.checked; upSettings(); renderPlayers(); };
+optOthers.onchange=()=>{ S.settings.excludeOthers=optOthers.checked; upSettings(); renderPlayers(); };
+
+function pool(p){
+  const banned = new Set();
+  if(S.settings.excludeOwn) gensOf(p).forEach(g=>banned.add(g));
+  if(S.settings.excludeOthers) S.players.filter(x=>x.id!==p.id).forEach(x=>gensOf(x).forEach(g=>banned.add(g)));
+  return GENS.map(g=>g.n).filter(n=>!banned.has(n));
+}
+
+const rolling = new Set();
+function spin(pid, list, result, label){
+  return new Promise(resolve=>{
+    const stage=document.querySelector(`[data-stage="${pid}"]`);
+    if(!stage){ resolve(); return; }
+    rolling.add(pid);
+    const big=stage.querySelector(".big"), small=stage.querySelector(".small");
+    stage.classList.remove("win"); stage.classList.add("rolling");
+    document.querySelectorAll(`[data-roll="${pid}"]`).forEach(b=>b.disabled=true);
+    let i=0; const t0=performance.now(), dur = label ? 1500 : 2200;
+    (function tick(){
+      const g = genOf(list[i++ % list.length]);
+      big.textContent=`${g.n}세대`; small.textContent=g.region;
+      const el=performance.now()-t0;
+      if(el<dur) setTimeout(tick, 50 + Math.pow(el/dur,3)*260);
+      else{
+        const g=genOf(result);
+        stage.classList.remove("rolling"); stage.classList.add("win");
+        big.textContent=`✨ ${g.n}세대 ✨`;
+        small.textContent=(label?label+" · ":"")+`${g.region} 지방 · 도감 ${g.from}~${g.to}`;
+        resolve();
+        setTimeout(()=>{ rolling.delete(pid); schedule(); },1400);
+      }
+    })();
+  });
+}
+
+async function roll(pid){
+  const p=P(pid); if(!p || rolling.has(pid)) return;
+    if(!p.baseGen){ toast(`${p.name}: 먼저 기본 세대를 골라주세요`); return; }
+  const pl=pool(p);
+  if(!pl.length){ toast(`${p.name}: 뽑을 수 있는 세대가 없어요`); return; }
+  const result = pl[rand(pl.length)];
+  // 결과는 바로 저장 (친구 화면에서도 애니메이션이 같이 돌아감)
+  p.extras = [...(p.extras||[]), {gen:result, at:now()}];
+  const l = {id:uid(), at:now(), pid, gen:result};
+  S.log.unshift(l);
+  upPlayer(p,{extras:p.extras}); addLog(l);
+  await spin(pid, pl, result);
+}
+
+function friendReveal(l){
+  const p=P(l.pid); if(!p || rolling.has(l.pid)) return;
+  spin(l.pid, GENS.map(g=>g.n), l.gen, "친구가 뽑음");
+}
+
+document.getElementById("drawAll").onclick=async()=>{
+  const ps=S.players.filter(p=>p.baseGen);
+  if(!ps.length || ps.length<S.players.length){ toast("모두 기본 세대를 먼저 골라주세요"); return; }
+  if(S.settings.excludeOthers){ for(const p of ps) await roll(p.id); }
+  else await Promise.all(ps.map(p=>roll(p.id)));
+};
+
+function renderPlayers(){
+  const wrap=document.getElementById("players");
+  if(mode==="cloud" && cloudReady && !S.players.length){
+    const local = loadLocal();
+    wrap.innerHTML = `<div class="card"><h3>온라인 게임 시작하기</h3>
+      <p class="muted">아직 공유된 게임이 없어요. 여기서 만들면 이 페이지를 연 친구들 모두에게 실시간으로 보여요.</p>
+      <div class="row"><button class="btn red" id="mkNew">새로 시작 (3명)</button>
+      ${local && local.players.some(p=>p.baseGen) ? `<button class="btn gold" id="mkUp">이 브라우저 기록 올려서 시작</button>` : ""}</div></div>`;
+    document.getElementById("mkNew").onclick=()=>writeAll(fresh());
+    const up=document.getElementById("mkUp"); if(up) up.onclick=()=>writeAll(loadLocal());
+    return;
+  }
+  const prev={};
+  wrap.querySelectorAll("[data-stage]").forEach(s=>prev[s.dataset.stage]=s.outerHTML);
+  wrap.innerHTML = S.players.map(p=>{
+    const opts = GENS.map(g=>`<option value="${g.n}" ${p.baseGen===g.n?"selected":""}>${g.n}세대 · ${g.region}</option>`).join("");
+    const chips = (p.baseGen?[`<span class="chip base">⭐ ${p.baseGen}세대 ${esc(genOf(p.baseGen).region)}</span>`]:[])
+      .concat((p.extras||[]).map((e,i)=>`<span class="chip extra">🎲 ${e.gen}세대 ${esc(genOf(e.gen).region)} <span class="x" data-del="${esc(p.id)}" data-i="${i}" title="이 뽑기 취소">×</span></span>`)).join("");
+    const ranges = gensOf(p).sort((a,b)=>a-b).map(n=>{const g=genOf(n);return `${g.from}~${g.to}`}).join(", ");
+    const pid = esc(p.id);
+    return `<div class="card">
+      <div class="row between">
+        <div class="row"><span class="dot" style="background:${esc(p.color)}"></span><input class="pname" data-name="${pid}" value="${esc(p.name)}"></div>
+        <select data-base="${pid}"><option value="">기본 세대 선택</option>${opts}</select>
+      </div>
+      <div class="chips">${chips || '<span class="muted">아직 세대가 없어요</span>'}</div>
+      <div class="muted">사용 가능 도감번호: ${ranges || "-"}</div>
+      ${prev[p.id] || `<div class="stage" data-stage="${pid}"><div class="row"><div class="ball"></div><div class="big">?</div></div><div class="small">아래 버튼으로 추가 세대 뽑기</div></div>`}
+      <div class="row between" style="margin-top:10px">
+        <span class="muted">남은 후보 ${p.baseGen?pool(p).length:"-"}개</span>
+        <button class="btn red" data-roll="${pid}" ${rolling.has(p.id)?"disabled":""}>🎰 추가 세대 뽑기</button>
+      </div>
+    </div>`;
+  }).join("");
+  wrap.querySelectorAll("[data-roll]").forEach(b=>b.onclick=()=>roll(b.dataset.roll));
+  wrap.querySelectorAll("[data-base]").forEach(s=>s.onchange=()=>{
+    const p=P(s.dataset.base); p.baseGen = s.value?+s.value:null;
+    p.extras = (p.extras||[]).filter(e=>e.gen!==p.baseGen);
+    upPlayer(p,{baseGen:p.baseGen, extras:p.extras});
+    s.blur(); renderPlayers(); renderBoard();
+  });
+  wrap.querySelectorAll("[data-name]").forEach(inp=>{
+    inp.onchange=()=>{ const p=P(inp.dataset.name); p.name = inp.value.trim().slice(0,20) || "이름없음"; upPlayer(p,{name:p.name}); renderBoard(); renderLog(); };
+    inp.onkeydown=e=>{ if(e.key==="Enter") inp.blur(); };
+  });
+  wrap.querySelectorAll("[data-del]").forEach(x=>x.onclick=async()=>{
+    const p=P(x.dataset.del), e=p.extras[+x.dataset.i]; if(!e) return;
+    if(!await ask(`${p.name}의 ${e.gen}세대 뽑기를 취소할까요?`)) return;
+    p.extras = p.extras.filter((_,i)=>i!==+x.dataset.i);
+    upPlayer(p,{extras:p.extras}); renderPlayers(); renderBoard();
+  });
+}
+
+function renderBoard(){
+  optOwn.checked=S.settings.excludeOwn; optOthers.checked=S.settings.excludeOthers;
+  document.getElementById("genBoard").innerHTML = GENS.map(g=>{
+    const who = S.players.filter(p=>gensOf(p).includes(g.n));
+    return `<div class="gen"><b>${g.n}세대</b>${esc(g.region)}<div class="muted" style="font-size:11px">#${g.from}~${g.to}</div>
+      <div class="who">${who.map(p=>`<span class="dot" title="${esc(p.name)}" style="background:${esc(p.color)}"></span>`).join("")}</div></div>`;
+  }).join("");
+}
+
+function renderLog(){
+  document.getElementById("logCount").textContent = `최근 ${S.log.length}회`;
+  document.getElementById("log").innerHTML = S.log.length ? S.log.slice(0,30).map(l=>{
+    const p=P(l.pid); const g=genOf(l.gen);
+    return `<div class="logline"><span class="muted">${fmt(l.at)}</span> · <b>${esc(p?p.name:"?")}</b> → ${g.n}세대 ${esc(g.region)}</div>`;
+  }).join("") : '<div class="muted">아직 뽑기 기록이 없어요</div>';
+}
+
+/* ---------- regions ---------- */
+document.getElementById("addRegion").onclick=()=>{
+  const inp=document.getElementById("newRegion"); const name=inp.value.trim().slice(0,40);
+  if(!name) return toast("지방 이름을 적어주세요");
+  const snap={}; S.players.forEach(p=>snap[p.id]=gensOf(p));
+  const r={id:uid(), name, status:"active", startedAt:now(), endedAt:null, snap, memo:""};
+  S.regions.unshift(r); setRegion(r);
+  inp.value=""; inp.blur(); renderRegions(); toast(`${name} 시작!`);
+};
+
+function renderRegions(){
+  const box=document.getElementById("regionList");
+  if(!S.regions.length){ box.innerHTML='<div class="card muted">아직 기록된 지방이 없어요. 위에서 첫 지방을 시작해보세요.</div>'; return; }
+  const openState={}; box.querySelectorAll("details[data-rid]").forEach(d=>openState[d.dataset.rid]=d.open);
+  box.innerHTML = S.regions.map(r=>{
+    const done = r.status==="done";
+    const rid = esc(r.id);
+    const cols = S.players.map(p=>{
+      const list = S.entries.filter(e=>e.rid===r.id && e.pid===p.id);
+      const allowed = (r.snap||{})[p.id] || [];
+      const key = rid+"|"+esc(p.id);
+      const rows = list.map(m=>{
+        const g = m.dex ? genByDex(+m.dex) : null;
+        const bad = g && !allowed.includes(g.n);
+        return `<tr>
+          <td>${m.mvp?'<span class="mvp">👑</span> ':''}<b>${esc(m.name)}</b>${m.dex?` <span class="muted">#${esc(m.dex)}</span>`:""}${bad?` <span class="warn">⚠ ${g.n}세대(규칙 밖)</span>`:""}</td>
+          <td>${m.lv?("Lv."+esc(m.lv)):""}</td>
+          <td class="muted">${esc(m.note)}</td>
+          <td style="white-space:nowrap">${done?"":`<button class="btn sm ghost" data-mvp="${esc(m.id)}" title="MVP">👑</button><button class="btn sm ghost" data-rm="${esc(m.id)}">삭제</button>`}</td>
+        </tr>`;
+      }).join("");
+      const form = done ? "" : `<div class="row" style="margin-top:8px">
+          <input placeholder="포켓몬 이름" data-f-name="${key}" style="flex:1;min-width:110px">
+          <input placeholder="도감#" data-f-dex="${key}" type="number" min="1" max="1025" style="width:74px" title="적으면 세대 규칙 자동 체크">
+          <input placeholder="Lv" data-f-lv="${key}" type="number" style="width:60px">
+          <input placeholder="메모 (예: 에이스, 체육관 캐리)" data-f-note="${key}" style="flex:2;min-width:140px">
+          <button class="btn red sm" data-add="${key}">추가</button>
+        </div>`;
+      return `<div class="card">
+        <div class="row between"><div class="row"><span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}</b></div>
+          <span class="muted">${allowed.map(n=>n+"세대").join(" · ") || "세대 없음"}</span></div>
+        <table style="margin-top:6px"><tbody>${rows || '<tr><td class="muted">아직 없음</td></tr>'}</tbody></table>
+        ${form}
+      </div>`;
+    }).join("");
+    const total = S.entries.filter(e=>e.rid===r.id).length;
+    const isOpen = r.id in openState ? openState[r.id] : !done;
+    return `<details class="card region" data-rid="${rid}" ${isOpen?"open":""}>
+      <summary class="row between">
+        <div class="row"><h3>🗺️ ${esc(r.name)}</h3><span class="badge ${done?"done":"active"}">${done?"완료":"진행 중"}</span></div>
+        <span class="muted">${fmt(r.startedAt)}${r.endedAt?" ~ "+fmt(r.endedAt):""} · 포켓몬 ${total}마리</span>
+      </summary>
+      <div class="grid" style="margin-top:12px">${cols}</div>
+      <div style="margin-top:12px">
+        <textarea data-memo="${rid}" placeholder="이 지방 한줄평 / 명장면 메모" style="min-height:60px;font-family:inherit;font-size:14px" ${done?"readonly":""}>${esc(r.memo)}</textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        ${done
+          ? `<button class="btn sm ghost" data-reopen="${rid}">다시 열기</button>`
+          : `<button class="btn gold" data-done="${rid}">🏁 지방 완료</button><button class="btn sm ghost" data-resnap="${rid}" title="지금 세대(새로 뽑은 것 포함)로 갱신">세대 정보 갱신</button>`}
+        <button class="btn sm ghost" data-delregion="${rid}" style="margin-left:auto">지방 삭제</button>
+      </div>
+    </details>`;
+  }).join("");
+
+  const R = id => S.regions.find(r=>r.id===id);
+  const E = id => S.entries.find(e=>e.id===id);
+  const q = (attr,key)=>[...box.querySelectorAll(`[${attr}]`)].find(el=>el.getAttribute(attr)===key);
+  box.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.add, [rid,pid]=key.split("|");
+    const name=q("data-f-name",key).value.trim().slice(0,30); if(!name) return toast("포켓몬 이름을 적어주세요");
+    const dex=q("data-f-dex",key).value.trim();
+    if(dex && (+dex<1 || +dex>1025)) return toast("도감번호는 1~1025");
+    const e={id:uid(), rid, pid, at:now(), name, dex, lv:q("data-f-lv",key).value.trim().slice(0,4), note:q("data-f-note",key).value.trim().slice(0,60), mvp:false};
+    S.entries.push(e); setEntry(e);
+    renderRegions();
+    setTimeout(()=>{ const f=q("data-f-name",key); f&&f.focus(); },0);
+  });
+  box.querySelectorAll("[data-f-name],[data-f-dex],[data-f-lv],[data-f-note]").forEach(inp=>inp.onkeydown=e=>{
+    if(e.key==="Enter"){ const k=inp.getAttribute("data-f-name")||inp.getAttribute("data-f-dex")||inp.getAttribute("data-f-lv")||inp.getAttribute("data-f-note"); q("data-add",k).click(); }
+  });
+  box.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ const e=E(b.dataset.rm); if(!e) return; S.entries=S.entries.filter(x=>x!==e); delEntry(e); renderRegions(); });
+  box.querySelectorAll("[data-mvp]").forEach(b=>b.onclick=()=>{ const e=E(b.dataset.mvp); if(!e) return; e.mvp=!e.mvp; upEntry(e,{mvp:e.mvp}); renderRegions(); });
+  box.querySelectorAll("[data-memo]").forEach(t=>t.onchange=()=>{ const r=R(t.dataset.memo); r.memo=t.value.slice(0,1000); upRegion(r,{memo:r.memo}); });
+  box.querySelectorAll("[data-done]").forEach(b=>b.onclick=async()=>{ const r=R(b.dataset.done); if(!await ask(`${r.name}을(를) 완료 처리할까요?`)) return; r.status="done"; r.endedAt=now(); upRegion(r,{status:r.status,endedAt:r.endedAt}); renderRegions(); toast("수고했어요! 🏁"); });
+  box.querySelectorAll("[data-reopen]").forEach(b=>b.onclick=()=>{ const r=R(b.dataset.reopen); r.status="active"; r.endedAt=null; upRegion(r,{status:r.status,endedAt:null}); renderRegions(); });
+  box.querySelectorAll("[data-resnap]").forEach(b=>b.onclick=()=>{ const r=R(b.dataset.resnap); r.snap={}; S.players.forEach(p=>r.snap[p.id]=gensOf(p)); upRegion(r,{snap:r.snap}); renderRegions(); toast("세대 정보 갱신됨"); });
+  box.querySelectorAll("[data-delregion]").forEach(b=>b.onclick=async()=>{ const r=R(b.dataset.delregion); if(!await ask(`${r.name} 기록을 삭제할까요? 되돌릴 수 없어요.`)) return;
+    const es=S.entries.filter(e=>e.rid===r.id); S.regions=S.regions.filter(x=>x!==r); S.entries=S.entries.filter(e=>e.rid!==r.id); delRegion(r,es); renderRegions(); });
+}
+
+/* ---------- backup ---------- */
+function refreshExport(){ const b=document.getElementById("exportBox"); if(b) b.value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+document.getElementById("copyExport").onclick=async()=>{
+  const b=document.getElementById("exportBox");
+  try{ await navigator.clipboard.writeText(b.value); toast("복사됨!"); }catch(e){ b.focus(); b.select(); try{document.execCommand("copy");toast("복사됨!");}catch(_){toast("코드를 직접 선택해서 복사해주세요");} }
+};
+document.getElementById("doImport").onclick=async()=>{
+  const raw=document.getElementById("importBox").value.trim(); if(!raw) return;
+  let data;
+  try{ try{ data=JSON.parse(decodeURIComponent(escape(atob(raw)))); }catch(e){ data=JSON.parse(raw); } if(!Array.isArray(data.players)) throw 0; }
+  catch(e){ toast("코드가 올바르지 않아요"); return; }
+  if(!await ask(mode==="cloud" ? "공유 중인 데이터를 이 코드로 덮어쓸까요? 친구들 화면도 바뀌어요." : "지금 데이터를 덮어쓸까요?")) return;
+  await writeAll(normalize(data)); renderAll();
+};
+document.getElementById("resetAll").onclick=async()=>{
+  if(!await ask(mode==="cloud" ? "공유 중인 모든 데이터를 지울까요? 친구들 화면도 초기화돼요." : "모든 데이터(세대, 뽑기, 지방 기록)를 지울까요?")) return;
+  await writeAll(fresh()); renderAll(); toast("초기화됨");
+};
+
+function renderAll(){ renderStatus(); renderPlayers(); renderBoard(); renderLog(); renderRegions(); refreshExport(); }
+renderAll();
+
+/* ---------- realtime (Firebase) ---------- */
+const list = o => o ? Object.entries(o).map(([id,v])=>({...v, id})) : [];
+function fromRemote(v){
+  v = v || {};
+  const players = list(v.players).sort((a,b)=>(a.order??0)-(b.order??0));
+  players.forEach(p=>{ p.extras = p.extras ? Object.values(p.extras) : []; p.baseGen = p.baseGen ?? null; });
+  const regions = list(v.regions).sort((a,b)=>(b.startedAt||"").localeCompare(a.startedAt||""));
+  regions.forEach(r=>{ r.snap = r.snap || {}; for(const k in r.snap) r.snap[k] = Object.values(r.snap[k]||{}); r.memo = r.memo || ""; r.endedAt = r.endedAt || null; });
+  return {
+    players,
+    settings: {excludeOwn:true, excludeOthers:false, ...(v.settings||{})},
+    log: list(v.log).sort((a,b)=>(b.at||"").localeCompare(a.at||"")),
+    regions,
+    entries: list(v.entries).sort((a,b)=>(a.at||"").localeCompare(b.at||"")),
+  };
+}
+function startCloud(){
+  mode="cloud"; renderStatus();
+  const timer=setTimeout(()=>{ if(!cloudReady) setStatus("⏳ 서버 연결이 늦어지고 있어요… databaseURL과 규칙을 확인해보세요"); },10000);
+  let known=null;
+  onValue(ref(fdb,ROOT), snap=>{
+    const next = fromRemote(snap.val());
+    if(known){
+      next.log.forEach(l=>{ if(!known.has(l.id) && !mine.has(l.id)) friendReveal(l); });
+    }
+    known = new Set(next.log.map(l=>l.id));
+    S = next;
+    if(!cloudReady){ cloudReady=true; clearTimeout(timer); statusOverride=""; }
+    renderStatus(); schedule();
+  }, err=>{ clearTimeout(timer); console.error(err); setStatus("⚠️ 읽기 권한이 없어요 — Firebase 규칙을 확인해주세요"); });
+}
+
+let fdb = null;
+if(FIREBASE_CONFIG.apiKey){
+  try{ fdb = getDatabase(initializeApp(FIREBASE_CONFIG)); startCloud(); }
+  catch(e){ console.error(e); setStatus("⚠️ Firebase 설정이 잘못됐어요 — 붙여넣은 설정을 확인해주세요"); }
+}
+
+window.addEventListener("hashchange",()=>location.reload());
+</script>
+</body>
+</html>
