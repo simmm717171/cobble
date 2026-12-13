@@ -117,7 +117,7 @@ th{font-size:12px;color:var(--muted);font-weight:600}
           <label class="row muted"><input type="checkbox" id="optOthers"> 친구가 가진 세대도 제외</label>
         </div>
         <div class="row">
-          <button class="btn gold" id="drawAll">🎲 3명 한꺼번에 뽑기</button>
+          <button class="btn gold" id="drawAll">🎲 동시에 뽑기 (공평)</button>
         </div>
       </div>
       <div class="gens" id="genBoard"></div>
@@ -355,17 +355,19 @@ function spin(pid, list, result, label){
   });
 }
 
+function commit(p, result){
+  p.extras = [...(p.extras||[]), {gen:result, at:now()}];
+  const l = {id:uid(), at:now(), pid:p.id, gen:result};
+  S.log.unshift(l);
+  upPlayer(p,{extras:p.extras}); addLog(l);
+}
 async function roll(pid){
   const p=P(pid); if(!p || rolling.has(pid)) return;
-    if(!p.baseGen){ toast(`${p.name}: 먼저 기본 세대를 골라주세요`); return; }
+  if(!p.baseGen){ toast(`${p.name}: 먼저 기본 세대를 골라주세요`); return; }
   const pl=pool(p);
   if(!pl.length){ toast(`${p.name}: 뽑을 수 있는 세대가 없어요`); return; }
   const result = pl[rand(pl.length)];
-  // 결과는 바로 저장 (친구 화면에서도 애니메이션이 같이 돌아감)
-  p.extras = [...(p.extras||[]), {gen:result, at:now()}];
-  const l = {id:uid(), at:now(), pid, gen:result};
-  S.log.unshift(l);
-  upPlayer(p,{extras:p.extras}); addLog(l);
+  commit(p, result);
   await spin(pid, pl, result);
 }
 
@@ -374,11 +376,24 @@ function friendReveal(l){
   spin(l.pid, GENS.map(g=>g.n), l.gen, "친구가 뽑음");
 }
 
+// 동시 뽑기: 순서 없이 가능한 조합 전체 중 하나를 공평하게 고름
 document.getElementById("drawAll").onclick=async()=>{
-  const ps=S.players.filter(p=>p.baseGen);
-  if(!ps.length || ps.length<S.players.length){ toast("모두 기본 세대를 먼저 골라주세요"); return; }
-  if(S.settings.excludeOthers){ for(const p of ps) await roll(p.id); }
-  else await Promise.all(ps.map(p=>roll(p.id)));
+  const ps=S.players;
+  if(!ps.length || ps.some(p=>!p.baseGen)){ toast("모두 기본 세대를 먼저 골라주세요"); return; }
+  if(ps.some(p=>rolling.has(p.id))) return;
+  const pools = ps.map(pool);
+  const combos=[];
+  (function walk(i, picked){
+    if(i===ps.length){ combos.push(picked.slice()); return; }
+    for(const g of pools[i]){
+      if(S.settings.excludeOthers && picked.includes(g)) continue;   // 친구랑 겹치지 않게
+      picked.push(g); walk(i+1, picked); picked.pop();
+    }
+  })(0, []);
+  if(!combos.length){ toast("겹치지 않게 뽑을 수 있는 조합이 없어요"); return; }
+  const pick = combos[rand(combos.length)];
+  ps.forEach((p,i)=>commit(p, pick[i]));
+  await Promise.all(ps.map((p,i)=>spin(p.id, pools[i], pick[i])));
 };
 
 function renderPlayers(){
