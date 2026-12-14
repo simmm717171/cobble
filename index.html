@@ -112,6 +112,16 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 .stat .bar{height:9px;border-radius:9px;background:var(--line);overflow:hidden}
 .stat .bar i{display:block;height:100%;border-radius:9px}
 .mv td{padding:5px 6px;font-size:13px}
+.tc{border-collapse:collapse;font-size:12px;margin:auto}
+.tc th,.tc td{border:1px solid var(--line);padding:0;text-align:center;width:34px;height:28px}
+.tc th{font-weight:800;color:#fff;font-size:11px}
+.tc th.rowh{width:auto;padding:0 8px;text-align:right}
+.tc td.x2{background:#1f9d55;color:#fff;font-weight:800}
+.tc td.x5{background:#f4b4a4;color:#8a1c06;font-weight:700}
+.tc td.x0{background:#1d1d24;color:#fff;font-weight:800}
+#tcWrap summary{cursor:pointer;font-weight:800;font-size:16px}
+.mult{display:grid;grid-template-columns:56px 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.mult b{text-align:right}
 .logline{font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
 </style>
 </head>
@@ -129,6 +139,11 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 </header>
 
 <main>
+  <details class="card" id="tcWrap" style="margin-bottom:16px">
+    <summary>⚔️ 타입 상성표 <span class="muted" style="font-weight:400;font-size:13px">— 세로: 공격하는 기술 타입 / 가로: 맞는 포켓몬 타입</span></summary>
+    <div style="overflow-x:auto;margin-top:12px"><table class="tc" id="tc"></table></div>
+    <p class="muted" style="margin:10px 0 0;text-align:center"><span class="badge" style="background:#1f9d55;color:#fff">2</span> 효과가 굉장함 · <span class="badge" style="background:#f4b4a4;color:#8a1c06">½</span> 효과가 별로 · <span class="badge" style="background:#1d1d24;color:#fff">0</span> 효과 없음 · 빈칸은 보통(1배)</p>
+  </details>
   <div class="card search">
     <input id="q" type="search" placeholder="🔍 포켓몬 이름이나 도감번호로 검색 — 몇 세대인지, 누가 쓸 수 있는지 알려줘요 (예: 피카츄, 25, pikachu)" autocomplete="off">
     <div class="res" id="qres"></div>
@@ -696,6 +711,7 @@ function openDex(d){
           ${fam?`<h4 style="margin-top:14px">진화</h4><div class="hitfam">${fam}</div>`:""}
         </div>
       </div>
+      ${matchupHtml(d)}
       <div><h4>레벨업으로 배우는 기술 <span class="muted">(${VGN[LVG[d-1]]||"-"} 기준 · 코블몬은 조금 다를 수 있어요)</span></h4>
         <div style="overflow-x:auto"><table class="mv"><thead><tr><th>Lv</th><th>기술</th><th>타입</th><th>분류</th><th>위력</th><th>명중</th></tr></thead><tbody>${rows.join("") || '<tr><td colspan="6" class="muted">정보 없음</td></tr>'}</tbody></table></div>
       </div>
@@ -718,6 +734,30 @@ document.addEventListener("click", e=>{
   const el=e.target.closest("[data-dex]"); if(!el || e.target.closest("button,input,select,textarea")) return;
   openDex(el.dataset.dex);
 });
+const EFF=[[2, 2, 2, 2, 2, 1, 2, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2], [3, 2, 1, 1, 2, 3, 1, 0, 3, 2, 2, 2, 2, 1, 3, 2, 3, 1], [2, 3, 2, 2, 2, 1, 3, 2, 1, 2, 2, 3, 1, 2, 2, 2, 2, 2], [2, 2, 2, 1, 1, 1, 2, 1, 0, 2, 2, 3, 2, 2, 2, 2, 2, 3], [2, 2, 0, 3, 2, 3, 1, 2, 3, 3, 2, 1, 3, 2, 2, 2, 2, 2], [2, 1, 3, 2, 1, 2, 3, 2, 1, 3, 2, 2, 2, 2, 3, 2, 2, 2], [2, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 3, 2, 3, 2, 2, 3, 1], [0, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 2, 2, 1, 2], [2, 2, 2, 2, 2, 3, 2, 2, 1, 1, 1, 2, 1, 2, 3, 2, 2, 3], [2, 2, 2, 2, 2, 1, 3, 2, 3, 1, 1, 3, 2, 2, 3, 1, 2, 2], [2, 2, 2, 2, 3, 3, 2, 2, 2, 3, 1, 1, 2, 2, 2, 1, 2, 2], [2, 2, 1, 1, 3, 3, 1, 2, 1, 1, 3, 1, 2, 2, 2, 1, 2, 2], [2, 2, 3, 2, 0, 2, 2, 2, 2, 2, 3, 1, 1, 2, 2, 1, 2, 2], [2, 3, 2, 3, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 0, 2], [2, 2, 3, 2, 3, 2, 2, 2, 1, 1, 1, 3, 2, 2, 1, 3, 2, 2], [2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 3, 2, 0], [2, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 2, 2, 1, 1], [2, 3, 2, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 3, 3, 2]];
+const MUL=[0,0.5,1,2];
+const eff = (atk, defTypes) => defTypes.reduce((m,t)=>m*MUL[EFF[atk-1][t-1]],1);
+function renderTypeChart(){
+  const head = `<tr><th style="background:transparent;color:var(--muted)">공＼방</th>${TN.slice(1).map((n,i)=>`<th style="background:${TC[i+1]}" title="${n}">${n.length>2?n.slice(0,2):n}</th>`).join("")}</tr>`;
+  const rows = TN.slice(1).map((n,a)=>`<tr><th class="rowh" style="background:${TC[a+1]}">${n}</th>${EFF[a].map((v,d)=>`<td class="${["x0","x5","","x2"][v]}" title="${n} → ${TN[d+1]}: ${["0","½","1","2"][v]}배">${["0","½","","2"][v]}</td>`).join("")}</tr>`).join("");
+  document.getElementById("tc").innerHTML = head + rows;
+}
+renderTypeChart();
+{ const tw=document.getElementById("tcWrap");
+  try{ tw.open = localStorage.getItem("tcOpen")!=="0"; }catch(e){ tw.open=true; }
+  tw.addEventListener("toggle",()=>{ try{ localStorage.setItem("tcOpen", tw.open?"1":"0"); }catch(e){} }); }
+function matchupHtml(d){
+  const t=TY[d-1], groups={4:[],2:[],0.5:[],0.25:[],0:[]};
+  for(let a=1;a<=18;a++){ const m=eff(a,t); if(m!==1) groups[m].push(a); }
+  const b = ts => ts.map(x=>`<span class="badge" style="background:${TC[x]};color:#fff">${TN[x]}</span>`).join(" ");
+  const def = [[4,"4배"],[2,"2배"],[0.5,"½배"],[0.25,"¼배"],[0,"0배"]].filter(([k])=>groups[k].length)
+    .map(([k,l])=>`<b style="color:${k>1?"#e3350d":k===0?"var(--ink)":"#1f9d55"}">${l}</b><div class="row" style="gap:4px">${b(groups[k])}</div>`).join("");
+  const atk = t.map(x=>{ const good=[]; for(let d2=1;d2<=18;d2++) if(EFF[x-1][d2-1]===3) good.push(d2);
+    return `<b>${TN[x]}</b><div class="row" style="gap:4px">${good.length?b(good):'<span class="muted">없음</span>'}</div>`; }).join("");
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+    <div><h4>받는 데미지 <span class="muted">(약점·반감)</span></h4><div class="mult">${def}</div></div>
+    <div><h4>자속 기술이 효과 굉장한 타입</h4><div class="mult">${atk}</div></div></div>`;
+}
 const norm = t => String(t||"").toLowerCase().replace(/[\s\-\.'’:]/g,"");
 const KO_N = KO.map(norm), EN_N = EN.map(norm);
 function findDex(name){ const n=norm(name); if(!n) return 0; let i=KO_N.indexOf(n); if(i<0) i=EN_N.indexOf(n); return i+1; }
