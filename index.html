@@ -181,6 +181,7 @@ html,body{overflow-x:clip}
           <label class="row muted"><input type="checkbox" id="optOthers"> 친구가 가진 세대도 제외</label>
         </div>
         <div class="row">
+          <button class="btn" id="newGame" style="background:#1d1d24;color:#fff" title="각자 기본 세대와 스타팅 포켓몬을 랜덤으로 정해요">🆕 새 게임 랜덤 시작</button>
           <button class="btn gold" id="drawAll">🎲 동시에 뽑기 (공평)</button>
           <button class="btn ghost" id="resetAll2" title="각자 가진 세대를 전부 버리고, 같은 개수만큼 새로 뽑아요">🔁 전부 다시 뽑기</button>
           <button class="btn red" id="swapAll" title="각자 가진 세대 1개를 랜덤으로 버리고, 새 세대 1개를 뽑아요">🔄 세대 교체 (버리고 뽑기)</button>
@@ -488,6 +489,8 @@ async function roll(pid){
 
 function friendReveal(l){
   const p=P(l.pid); if(!p || rolling.has(l.pid)) return;
+  if(l.newgame){ revealNewGame(l.pid, GENS.map(g=>g.n), l.gen, l.starter); return; }
+  if(l.manual){ const st=document.querySelector(`[data-stage="${l.pid}"]`); if(st){ st.classList.add("win"); st.querySelector(".big").textContent=`✋ ${l.gen}세대`; st.querySelector(".small").textContent=`직접 추가 · ${genOf(l.gen).region}`; } return; }
   if(l.reset){ const gs=Object.values(l.gens||[l.gen]); spinMulti(l.pid, GENS.map(g=>g.n), gs, "🔁 전부 다시 뽑기"); return; }
   spin(l.pid, GENS.map(g=>g.n), l.gen, l.drop ? `🗑️ ${l.drop}세대 버림` : "친구가 뽑음");
 }
@@ -513,6 +516,34 @@ document.getElementById("drawAll").onclick=async()=>{
   const f=fairPicks(); if(!f) return;
   f.ps.forEach((p,i)=>commit(p, f.pick[i]));
   await Promise.all(f.ps.map((p,i)=>spin(p.id, f.pools[i], f.pick[i])));
+};
+
+// 🆕 새 게임: 기본 세대 + 그 세대 스타팅 포켓몬(풀·불꽃·물 중 1마리) 랜덤
+const STARTERS={1:[1,4,7],2:[152,155,158],3:[252,255,258],4:[387,390,393],5:[495,498,501],6:[650,653,656],7:[722,725,728],8:[810,813,816],9:[906,909,912]};
+async function revealNewGame(pid, list, gen, starter){
+  await spin(pid, list, gen, "🆕 새 게임");
+  const st=document.querySelector(`[data-stage="${pid}"]`); if(!st) return;
+  const small=st.querySelector(".small"), trio=STARTERS[gen], t0=performance.now();
+  await new Promise(res=>{ (function tick(){ const e=performance.now()-t0;
+    if(e<1300){ small.textContent=`🔰 스타팅 뽑는 중… ${KO[trio[rand(3)]-1]}`; setTimeout(tick, 70+e/10); }
+    else { small.textContent=`🔰 스타팅: ${KO[starter-1]} · ${genOf(gen).region}`; small.style.fontWeight="800"; small.style.opacity="1"; res(); } })(); });
+}
+document.getElementById("newGame").onclick=async()=>{
+  const ps=S.players; if(!ps.length) return;
+  if(ps.some(p=>rolling.has(p.id))) return;
+  if(!await ask("처음부터 시작할까요? 세 명 모두 지금 세대가 지워지고, 기본 세대와 스타팅 포켓몬을 랜덤으로 새로 정해요. (지방 기록은 남아요)")) return;
+  const all=GENS.map(g=>g.n);
+  const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const gens = S.settings.excludeOthers ? shuffle(all.slice()).slice(0,ps.length) : ps.map(()=>all[rand(all.length)]);
+  ps.forEach((p,i)=>{
+    const g=gens[i], starter=STARTERS[g][rand(3)], at=now();
+    p.baseGen=g; p.extras=[]; p.dropped=[]; p.starter=starter;
+    const l={id:uid(), at, pid:p.id, gen:g, starter, newgame:true};
+    S.log.unshift(l);
+    upPlayer(p,{baseGen:g, extras:null, dropped:null, starter}); addLog(l);
+  });
+  renderBoard();
+  await Promise.all(ps.map((p,i)=>revealNewGame(p.id, all, gens[i], p.starter)));
 };
 
 // 여러 세대를 한 번에 보여주는 슬롯
@@ -599,7 +630,7 @@ function renderPlayers(){
   wrap.innerHTML = S.players.map(p=>{
     const opts = GENS.map(g=>`<option value="${g.n}" ${p.baseGen===g.n?"selected":""}>${g.n}세대 · ${g.region}</option>`).join("");
     const chips = (p.baseGen?[`<span class="chip base">⭐ ${p.baseGen}세대 ${esc(genOf(p.baseGen).region)}</span>`]:[])
-      .concat((p.extras||[]).map((e,i)=>`<span class="chip extra">🎲 ${e.gen}세대 ${esc(genOf(e.gen).region)} <span class="x" data-del="${esc(p.id)}" data-i="${i}" title="이 뽑기 취소">×</span></span>`))
+      .concat((p.extras||[]).map((e,i)=>`<span class="chip extra">${e.manual?"✋":"🎲"} ${e.gen}세대 ${esc(genOf(e.gen).region)} <span class="x" data-del="${esc(p.id)}" data-i="${i}" title="이 뽑기 취소">×</span></span>`))
       .concat((p.dropped||[]).map(e=>`<span class="chip" style="opacity:.55;text-decoration:line-through" title="세대 교체로 버림">🗑️ ${e.gen}세대</span>`)).join("");
     const ranges = gensOf(p).sort((a,b)=>a-b).map(n=>{const g=genOf(n);return `${g.from}~${g.to}`}).join(", ");
     const pid = esc(p.id);
@@ -609,11 +640,15 @@ function renderPlayers(){
         <select data-base="${pid}"><option value="">기본 세대 선택</option>${opts}</select>
       </div>
       <div class="chips">${chips || '<span class="muted">아직 세대가 없어요</span>'}</div>
+      ${p.starter?`<div class="row" style="margin:-2px 0 8px"><span class="chip" data-dex="${+p.starter}" style="background:var(--panel);border-color:var(--gold);padding:2px 10px 2px 2px"><img src="${ICON(+p.starter)}" alt="" style="width:34px;height:34px;margin:-6px 0" onerror="this.style.display='none'">🔰 스타팅: <b>${esc(KO[p.starter-1])}</b></span></div>`:""}
       <div class="muted">사용 가능 도감번호: ${ranges || "-"}</div>
       ${prev[p.id] || `<div class="stage" data-stage="${pid}"><div class="row"><div class="ball"></div><div class="big">?</div></div><div class="small">아래 버튼으로 추가 세대 뽑기</div></div>`}
       <div class="row between" style="margin-top:10px">
         <span class="muted">남은 후보 ${ready(p)?pool(p).length:"-"}개</span>
-        <button class="btn red" data-roll="${pid}" ${rolling.has(p.id)?"disabled":""}>🎰 추가 세대 뽑기</button>
+        <div class="row">
+          <select data-addgen="${pid}" title="원하는 세대를 직접 추가"><option value="">✋ 세대 직접 추가</option>${GENS.filter(g=>!gensOf(p).includes(g.n)).map(g=>`<option value="${g.n}">${g.n}세대 · ${g.region}</option>`).join("")}</select>
+          <button class="btn red" data-roll="${pid}" ${rolling.has(p.id)?"disabled":""}>🎰 추가 세대 뽑기</button>
+        </div>
       </div>
     </div>`;
   }).join("");
@@ -627,6 +662,14 @@ function renderPlayers(){
   wrap.querySelectorAll("[data-name]").forEach(inp=>{
     inp.onchange=()=>{ const p=P(inp.dataset.name); p.name = inp.value.trim().slice(0,20) || "이름없음"; upPlayer(p,{name:p.name}); renderBoard(); renderLog(); };
     inp.onkeydown=e=>{ if(e.key==="Enter") inp.blur(); };
+  });
+  wrap.querySelectorAll("[data-addgen]").forEach(sel=>sel.onchange=()=>{
+    const p=P(sel.dataset.addgen), n=+sel.value; if(!p || !n) return;
+    if(gensOf(p).includes(n)){ toast("이미 가진 세대예요"); return; }
+    p.extras=[...(p.extras||[]), {gen:n, at:now(), manual:true}];
+    const l={id:uid(), at:now(), pid:p.id, gen:n, manual:true};
+    S.log.unshift(l); upPlayer(p,{extras:p.extras}); addLog(l);
+    sel.blur(); renderPlayers(); renderBoard(); renderLog(); toast(`${p.name}: ${n}세대 ${genOf(n).region} 추가`);
   });
   wrap.querySelectorAll("[data-del]").forEach(x=>x.onclick=async()=>{
     const p=P(x.dataset.del), e=p.extras[+x.dataset.i]; if(!e) return;
@@ -649,7 +692,7 @@ function renderLog(){
   document.getElementById("logCount").textContent = `최근 ${S.log.length}회`;
   document.getElementById("log").innerHTML = S.log.length ? S.log.slice(0,30).map(l=>{
     const p=P(l.pid); const g=genOf(l.gen);
-    return `<div class="logline"><span class="muted">${fmt(l.at)}</span> · <b>${esc(p?p.name:"?")}</b> ${l.reset?`🔁 전부 다시 뽑기 → ${Object.values(l.gens||[l.gen]).map(n=>`${n}세대 ${esc(genOf(n).region)}`).join(", ")}`:`${l.drop?`🗑️ ${l.drop}세대 버리고 `:""}→ ${g.n}세대 ${esc(g.region)}`}</div>`;
+    return `<div class="logline"><span class="muted">${fmt(l.at)}</span> · <b>${esc(p?p.name:"?")}</b> ${l.newgame?`🆕 새 게임 → ${g.n}세대 ${esc(g.region)} · 스타팅 ${esc(KO[(l.starter||1)-1])}`:l.reset?`🔁 전부 다시 뽑기 → ${Object.values(l.gens||[l.gen]).map(n=>`${n}세대 ${esc(genOf(n).region)}`).join(", ")}`:`${l.drop?`🗑️ ${l.drop}세대 버리고 `:""}${l.manual?"✋ 직접 추가 ":""}→ ${g.n}세대 ${esc(g.region)}`}</div>`;
   }).join("") : '<div class="muted">아직 뽑기 기록이 없어요</div>';
 }
 
