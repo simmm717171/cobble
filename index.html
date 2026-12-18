@@ -126,6 +126,20 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 .wheelbox canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .wheelbox .pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #1d1d24;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));z-index:2}
 .wheelbox .hub{position:absolute;left:50%;top:50%;width:62px;height:62px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:5px solid #1d1d24;display:flex;align-items:center;justify-content:center;font-size:22px}
+html,body{overflow-x:clip}
+.wheelbox .pin{transform-origin:50% 0}
+.wheelbox .pin.tick{animation:pinTick .16s ease-out}
+@keyframes pinTick{0%{transform:translateX(-50%) rotate(0)}35%{transform:translateX(-50%) rotate(-28deg)}100%{transform:translateX(-50%) rotate(0)}}
+.wheelbox .hub{transition:transform .2s}
+.wheelbox.spinning .hub{animation:hubSpin .6s linear infinite}
+@keyframes hubSpin{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+.wheelbox.won .hub{animation:hubPop .7s ease-out}
+@keyframes hubPop{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-50%) scale(1.45)}100%{transform:translate(-50%,-50%) scale(1)}}
+.wheelbox.won canvas{animation:wheelGlow 1.2s ease-out}
+@keyframes wheelGlow{0%{box-shadow:0 0 0 0 rgba(242,183,5,.9)}100%{box-shadow:0 0 0 26px rgba(242,183,5,0)}}
+.wheelbox .confetti{position:absolute;inset:-40%;width:180%;height:180%;pointer-events:none;z-index:3}
+.chalres{animation:resIn .55s cubic-bezier(.2,1.4,.4,1)}
+@keyframes resIn{0%{opacity:0;transform:translateY(16px) scale(.9)}100%{opacity:1;transform:none}}
 .chalres{margin-top:16px;padding:16px;border-radius:12px;background:linear-gradient(180deg,var(--gold),#ffd95a);color:#1d1d24;text-align:center}
 .chalres h2{margin:4px 0;font-size:24px}
 .citem{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -225,8 +239,8 @@ th{font-size:12px;color:var(--muted);font-weight:600}
     <div class="grid">
       <div class="card">
         <div class="row between"><h3>🎡 다음 지방 챌린지 돌림판</h3><span class="muted" id="chalCount"></span></div>
-        <div class="wheelbox" style="margin-top:18px"><div class="pin"></div><canvas id="wheel" width="760" height="760"></canvas><div class="hub">🎲</div></div>
-        <div class="row" style="justify-content:center;margin-top:16px"><button class="btn red" id="spinBtn" style="font-size:17px;padding:12px 26px">돌리기!</button></div>
+        <div class="wheelbox" id="wbox" style="margin-top:18px"><div class="pin" id="wpin"></div><canvas id="wheel" width="760" height="760"></canvas><div class="hub" id="whub">🎲</div><canvas class="confetti" id="confetti" width="760" height="760"></canvas></div>
+        <div class="row" style="justify-content:center;margin-top:16px"><button class="btn red" id="spinBtn" style="font-size:17px;padding:12px 26px">돌리기!</button><button class="btn ghost" id="soundBtn" title="딸깍 소리 켜기/끄기">🔊</button></div>
         <div id="chalRes"></div>
       </div>
       <div class="card">
@@ -950,23 +964,32 @@ function saveChal(items){
   w(()=>set(R_("challenges"), byId(S.challenges)));
   renderChal();
 }
+let wheelWin=null;   // 당첨된 챌린지 id (강조 표시용)
 function drawWheel(items){
   const cv=document.getElementById("wheel"); if(!cv) return;
   const x=cv.getContext("2d"), W=cv.width, r=W/2, n=items.length;
   x.clearRect(0,0,W,W);
   if(!n){ x.fillStyle="#ccc"; x.beginPath(); x.arc(r,r,r,0,Math.PI*2); x.fill(); return; }
-  const seg=Math.PI*2/n;
+  const seg=Math.PI*2/n, win=items.findIndex(c=>c.id===wheelWin);
   items.forEach((c,i)=>{
     const a0=-Math.PI/2+i*seg;
     x.beginPath(); x.moveTo(r,r); x.arc(r,r,r-4,a0,a0+seg); x.closePath();
     x.fillStyle = WCOL[(n%WCOL.length===1 && i===n-1) ? 2 : i%WCOL.length]; x.fill();
+    if(win>=0 && i!==win){ x.fillStyle="rgba(20,20,28,.55)"; x.fill(); }
     x.strokeStyle="#fff"; x.lineWidth=4; x.stroke();
     x.save(); x.translate(r,r); x.rotate(a0+seg/2);
-    x.fillStyle="#fff"; x.font=`800 ${n>14?24:28}px -apple-system,"Malgun Gothic",sans-serif`; x.textAlign="right"; x.textBaseline="middle";
+    x.fillStyle = (win>=0 && i!==win) ? "rgba(255,255,255,.55)" : "#fff";
+    x.font=`800 ${n>14?24:28}px -apple-system,"Malgun Gothic",sans-serif`; x.textAlign="right"; x.textBaseline="middle";
     x.shadowColor="rgba(0,0,0,.35)"; x.shadowBlur=4;
     const t=c.text.length>9?c.text.slice(0,9)+"…":c.text;
     x.fillText(t, r-24, 0); x.restore();
   });
+  if(win>=0){ const a0=-Math.PI/2+win*seg;
+    x.save(); x.beginPath(); x.moveTo(r,r); x.arc(r,r,r-8,a0,a0+seg); x.closePath();
+    x.strokeStyle="#ffd95a"; x.lineWidth=12; x.shadowColor="#ffd95a"; x.shadowBlur=30; x.stroke(); x.restore(); }
+  // 바깥 테두리 전구
+  x.save(); for(let i=0;i<24;i++){ const a=i/24*Math.PI*2; x.beginPath(); x.arc(r+Math.cos(a)*(r-14), r+Math.sin(a)*(r-14), 6, 0, Math.PI*2);
+    x.fillStyle = i%2 ? "#fff" : "#ffd95a"; x.shadowColor="#fff"; x.shadowBlur=8; x.fill(); } x.restore();
 }
 const EXTRA_LABEL={type:"+타입 뽑기",pick:"+포켓몬 뽑기",friend:"+친구 배정",gen:"+세대 뽑기"};
 // 랜덤 요소가 있는 챌린지는 여기서 바로 뽑아요 (rows: [{l:라벨, v:결과, k:종류}])
@@ -1003,16 +1026,71 @@ function rollText(el, k, final, ms){
     if(e<ms){ el.textContent=c[rand(c.length)]; setTimeout(tick, 45+Math.pow(e/ms,2)*180); }
     else { el.textContent=final; el.style.animation="pop .5s ease-out"; } })();
 }
-function animateWheel(idx, n, done){
-  const cv=document.getElementById("wheel");
+/* ----- 돌림판 모션: 살짝 뒤로 감았다가 → 빠르게 → 천천히 멈춤, 칸 지날 때 바늘 튕김 + 딸깍 ----- */
+let soundOn = true; try{ soundOn = localStorage.getItem("wheelSound")!=="0"; }catch(e){}
+let actx=null;
+function tickSound(pitch){
+  if(!soundOn) return;
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume();
+    const o=actx.createOscillator(), g=actx.createGain(); o.type="triangle"; o.frequency.value=pitch||1400;
+    g.gain.setValueAtTime(.18, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime+.05);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+.06); }catch(e){}
+}
+function winSound(){
+  if(!soundOn) return;
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    [523,659,784,1047].forEach((f,i)=>{ const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime+i*.09;
+      o.type="square"; o.frequency.value=f; g.gain.setValueAtTime(.08,t); g.gain.exponentialRampToValueAtTime(.001,t+.25);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t+.26); }); }catch(e){}
+}
+document.getElementById("soundBtn").onclick=()=>{ soundOn=!soundOn; try{ localStorage.setItem("wheelSound", soundOn?"1":"0"); }catch(e){}
+  document.getElementById("soundBtn").textContent = soundOn?"🔊":"🔇"; if(soundOn) tickSound(); };
+document.getElementById("soundBtn").textContent = soundOn?"🔊":"🔇";
+
+function confetti(){
+  const cv=document.getElementById("confetti"); if(!cv) return;
+  const x=cv.getContext("2d"), W=cv.width, cols=["#e3350d","#f2b705","#3b6fe0","#1f9d55","#a64bd6","#fff"];
+  const ps=Array.from({length:140},()=>{ const a=Math.random()*Math.PI*2, v=6+Math.random()*12;
+    return {x:W/2, y:W/2, vx:Math.cos(a)*v, vy:Math.sin(a)*v-6, s:6+Math.random()*8, r:Math.random()*6, vr:(Math.random()-.5)*.4, c:cols[rand(cols.length)]}; });
+  const t0=performance.now();
+  (function f(t){ const e=t-t0; x.clearRect(0,0,W,W); if(e>2200) return;
+    x.globalAlpha = e>1500 ? 1-(e-1500)/700 : 1;
+    ps.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.35; p.vx*=.985; p.r+=p.vr;
+      x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); x.restore(); });
+    requestAnimationFrame(f); })(t0);
+}
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function animateWheel(idx, n, done, itemsArg){
+  const cv=document.getElementById("wheel"), box=document.getElementById("wbox"), pin=document.getElementById("wpin"), hub=document.getElementById("whub");
+  const its = itemsArg || chalOn();
+  wheelWin=null; drawWheel(its);
   const seg=360/n, a=idx*seg+seg/2, jit=(Math.random()-.5)*seg*0.6;
   const target = (360 - a + jit + 360) % 360;
-  const base = wheelRot - (((wheelRot%360)+360)%360) + 360*7 + target;
-  wheelRot = base; wheelBusy=true;
-  document.getElementById("spinBtn").disabled=true;
-  cv.style.transition="transform 4.6s cubic-bezier(.12,.72,.12,1)";
-  cv.style.transform=`rotate(${base}deg)`;
-  setTimeout(()=>{ wheelBusy=false; document.getElementById("spinBtn").disabled=false; done&&done(); }, 4700);
+  const start = wheelRot, startMod=((start%360)+360)%360;
+  const end = start - startMod + 360*(reduceMotion?2:8) + target + (target<startMod?360:0);
+  const WIND=reduceMotion?0:380, DUR=reduceMotion?1200:5600;
+  wheelBusy=true; document.getElementById("spinBtn").disabled=true;
+  box.classList.remove("won"); box.classList.add("spinning"); hub.textContent="🎲";
+  cv.style.transition="none";
+  const ease = t => 1 - Math.pow(1-t, 4);                 // 빠르게 시작해서 천천히
+  let lastSeg=null; const t0=performance.now();
+  (function frame(now){
+    const e=now-t0; let rot;
+    if(e<WIND){ const k=e/WIND; rot = start - Math.sin(k*Math.PI/2)*14; }          // 살짝 뒤로 감기
+    else { const k=Math.min(1,(e-WIND)/DUR); rot = start-14 + (end-start+14)*ease(k); }
+    cv.style.transform=`rotate(${rot}deg)`;
+    const under = Math.floor((((360-rot)%360+360)%360)/seg);                     // 바늘 아래 칸
+    if(lastSeg!==null && under!==lastSeg){ pin.classList.remove("tick"); void pin.offsetWidth; pin.classList.add("tick"); tickSound(1200+rand(400)); }
+    lastSeg=under;
+    if(e < WIND+DUR) requestAnimationFrame(frame);
+    else {
+      wheelRot=end; wheelBusy=false; document.getElementById("spinBtn").disabled=false;
+      box.classList.remove("spinning"); box.classList.add("won"); hub.textContent="🎉";
+      wheelWin = its[idx] ? its[idx].id : null; drawWheel(its);
+      confetti(); winSound();
+      setTimeout(()=>{ done&&done(); }, 350);
+    }
+  })(t0);
 }
 function showChalResult(entry, anim){
   const box=document.getElementById("chalRes");
@@ -1053,8 +1131,8 @@ function friendWheel(entry, next){
   const onTab=!document.getElementById("tab-chal").classList.contains("hide");
   if(entry.rows) entry.rows=Object.values(entry.rows);
   if(idx<0 || wheelBusy || !onTab){ setTimeout(()=>{ showChalResult({...entry, by:"친구"}, true); },50); toast(`🎡 친구가 돌림판을 돌렸어요: ${entry.text}`); return; }
-  drawWheel(items); document.getElementById("chalRes").innerHTML="";
-  animateWheel(idx, items.length, ()=>showChalResult({...entry, by:"친구"}, true));
+  document.getElementById("chalRes").innerHTML="";
+  animateWheel(idx, items.length, ()=>showChalResult({...entry, by:"친구"}, true), items);
 }
 function renderChalLog(){
   document.getElementById("chalLog").innerHTML = S.chalLog.length ? S.chalLog.slice(0,20).map(c=>`<div class="logline"><span class="muted">${fmt(c.at)}</span> · <b>${esc(c.text)}</b>${c.sub?` <span class="muted">(${esc(c.sub)})</span>`:""}</div>`).join("") : '<div class="muted">아직 돌린 적이 없어요</div>';
