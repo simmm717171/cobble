@@ -182,6 +182,7 @@ html,body{overflow-x:clip}
         </div>
         <div class="row">
           <button class="btn gold" id="drawAll">🎲 동시에 뽑기 (공평)</button>
+          <button class="btn ghost" id="resetAll2" title="각자 가진 세대를 전부 버리고, 같은 개수만큼 새로 뽑아요">🔁 전부 다시 뽑기</button>
           <button class="btn red" id="swapAll" title="각자 가진 세대 1개를 랜덤으로 버리고, 새 세대 1개를 뽑아요">🔄 세대 교체 (버리고 뽑기)</button>
         </div>
       </div>
@@ -487,6 +488,7 @@ async function roll(pid){
 
 function friendReveal(l){
   const p=P(l.pid); if(!p || rolling.has(l.pid)) return;
+  if(l.reset){ const gs=Object.values(l.gens||[l.gen]); spinMulti(l.pid, GENS.map(g=>g.n), gs, "🔁 전부 다시 뽑기"); return; }
   spin(l.pid, GENS.map(g=>g.n), l.gen, l.drop ? `🗑️ ${l.drop}세대 버림` : "친구가 뽑음");
 }
 
@@ -511,6 +513,40 @@ document.getElementById("drawAll").onclick=async()=>{
   const f=fairPicks(); if(!f) return;
   f.ps.forEach((p,i)=>commit(p, f.pick[i]));
   await Promise.all(f.ps.map((p,i)=>spin(p.id, f.pools[i], f.pick[i])));
+};
+
+// 여러 세대를 한 번에 보여주는 슬롯
+async function spinMulti(pid, list, gens, label){
+  await spin(pid, list, gens[0], label);
+  const st=document.querySelector(`[data-stage="${pid}"]`); if(!st) return;
+  st.querySelector(".big").textContent = `✨ ${gens.map(n=>n+"세대").join(" · ")} ✨`;
+  st.querySelector(".small").textContent = `${label} · ${gens.map(n=>genOf(n).region).join(", ")}`;
+}
+// 전부 다시 뽑기: 각자 가진 세대를 모두 버리고, 같은 개수만큼 새로 뽑기 (공평하게 동시에)
+document.getElementById("resetAll2").onclick=async()=>{
+  const ps=S.players;
+  if(!ps.length || ps.some(p=>!ready(p))){ toast("모두 세대가 있어야 다시 뽑을 수 있어요"); return; }
+  if(ps.some(p=>rolling.has(p.id))) return;
+  const counts=ps.map(p=>gensOf(p).length);
+  const noDup=S.settings.excludeOthers;
+  if(noDup && counts.reduce((a,b)=>a+b,0)>GENS.length){ toast("세대가 9개보다 많아서 겹치지 않게 나눌 수 없어요"); return; }
+  if(!await ask(`세 명 모두 가진 세대(${counts.join("·")}개)를 전부 버리고 같은 개수만큼 새로 뽑을까요?`)) return;
+  const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  let picks;
+  if(noDup){ const deck=shuffle(GENS.map(g=>g.n)); let k=0; picks=counts.map(c=>deck.slice(k,k+=c)); }   // 카드 나눠주듯 겹치지 않게
+  else picks=counts.map(c=>shuffle(GENS.map(g=>g.n)).slice(0,c));
+  picks=picks.map(a=>a.sort((x,y)=>x-y));
+  ps.forEach((p,i)=>{
+    const old=gensOf(p), at=now();
+    p.dropped=[...(p.dropped||[]), ...old.map(g=>({gen:g, at}))].slice(-6);
+    p.baseGen=null;
+    p.extras=picks[i].map(g=>({gen:g, at}));
+    const l={id:uid(), at, pid:p.id, gen:picks[i][0], gens:picks[i], reset:true};
+    S.log.unshift(l);
+    upPlayer(p,{baseGen:null, extras:p.extras, dropped:p.dropped}); addLog(l);
+  });
+  renderBoard();
+  await Promise.all(ps.map((p,i)=>spinMulti(p.id, GENS.map(g=>g.n), picks[i], "🔁 전부 다시 뽑기")));
 };
 
 // 세대 교체: 각자 가진 세대 1개를 랜덤으로 버리고, 새 세대 1개를 공평하게 동시에 뽑기
@@ -613,7 +649,7 @@ function renderLog(){
   document.getElementById("logCount").textContent = `최근 ${S.log.length}회`;
   document.getElementById("log").innerHTML = S.log.length ? S.log.slice(0,30).map(l=>{
     const p=P(l.pid); const g=genOf(l.gen);
-    return `<div class="logline"><span class="muted">${fmt(l.at)}</span> · <b>${esc(p?p.name:"?")}</b> ${l.drop?`🗑️ ${l.drop}세대 버리고 `:""}→ ${g.n}세대 ${esc(g.region)}</div>`;
+    return `<div class="logline"><span class="muted">${fmt(l.at)}</span> · <b>${esc(p?p.name:"?")}</b> ${l.reset?`🔁 전부 다시 뽑기 → ${Object.values(l.gens||[l.gen]).map(n=>`${n}세대 ${esc(genOf(n).region)}`).join(", ")}`:`${l.drop?`🗑️ ${l.drop}세대 버리고 `:""}→ ${g.n}세대 ${esc(g.region)}`}</div>`;
   }).join("") : '<div class="muted">아직 뽑기 기록이 없어요</div>';
 }
 
